@@ -31,6 +31,7 @@
   --gauge-rope: var(--orange-600);
   --gauge-water: var(--blue-700);
   --focus: var(--cream-50);
+  --coin: var(--yellow-400);
 
   /* Type. */
   --font: "Grandstander", "Trebuchet MS", "Verdana", sans-serif;
@@ -96,6 +97,8 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; box-s
 @media (prefers-reduced-motion: no-preference) {
   button { transition: scale 120ms ease-out, background-color 120ms ease-out; }
   button:active:enabled { scale: 0.96; }
+  .tally [data-hop="true"] { animation: hop 240ms ease-out; }
+  @keyframes hop { from { scale: 1.4; } }
 }
 
 /* Panels */
@@ -140,6 +143,10 @@ h2 { font-size: var(--type-heading); font-weight: 800; line-height: 1.1; text-wr
 .plate { background: var(--surface); border: var(--stroke) solid var(--line); border-radius: var(--r-control); padding: var(--s1) var(--s3); }
 .score { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: var(--s2); min-block-size: 48px; }
 .score .number { font-size: var(--type-value); font-weight: 800; line-height: 1.2; }
+.tally { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--s2); }
+.tally .plate { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-block-size: 40px; }
+.tally dt { display: flex; align-items: center; gap: var(--s2); }
+.tally dd { font-size: var(--type-value); font-weight: 800; line-height: 1.2; }
 .gauge { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s1) var(--s2); padding-block: var(--s2); }
 .gauge .number { font-weight: 800; line-height: 1.2; }
 .gauge[data-low="true"] .number { color: var(--danger); }
@@ -149,19 +156,40 @@ h2 { font-size: var(--type-heading); font-weight: 800; line-height: 1.1; text-wr
 [data-kind="engine"] .fill { background: var(--gauge-water); }
 .gauge[data-low="true"] .fill { background: var(--danger); }
 .hint {
-  position: absolute; inset-block-start: calc(max(12px, env(safe-area-inset-top)) + 124px); inset-inline: 0; margin-inline: auto;
+  position: absolute; inset-block-start: calc(max(12px, env(safe-area-inset-top)) + 172px); inset-inline: 0; margin-inline: auto;
   inline-size: fit-content; max-inline-size: min(calc(100% - 24px), 30em); padding: var(--s2) var(--s4);
   background: var(--text); color: var(--surface); border-radius: var(--r-control); font-weight: 800; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none;
 }
 .hint[data-tone="warn"] { background: var(--danger); }
 .hint[data-empty="true"] { visibility: hidden; }
 
-/* The gauge labels wrap here, so the hint moves down with them. */
-@media (max-width: 350px) { .hint { inset-block-start: 148px; } }
-/* Wide enough for the whole display on one row. */
+/* A gauge label can wrap here, so the hint leaves room for it. */
+@media (max-width: 380px) { .hint { inset-block-start: 196px; } }
+/* Score and counts share the first row, the gauges the second. */
+@media (min-width: 560px) and (max-width: 719px) {
+  .hud { inset-inline-end: 128px; display: flex; flex-wrap: wrap; }
+  .tally { display: flex; }
+  .gauge { order: 1; flex: 1 0 40%; }
+  .hint { inset-block-start: 124px; }
+}
+/* Short and narrow: the counts move to the free corner across from the Hook button. */
+@media (max-width: 559px) and (max-height: 520px) {
+  .tally { position: fixed; inset-inline-start: var(--edge); inset-block-end: max(16px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto; }
+  .hint { inset-block-start: calc(max(12px, env(safe-area-inset-top)) + 124px); }
+}
+@media (max-width: 380px) and (max-height: 520px) { .hint { inset-block-start: 148px; } }
+/* Score and gauges on one row, counts under them. */
 @media (min-width: 720px) {
   .hud { inset-inline-end: auto; grid-template-columns: auto 190px 190px; }
   .score { grid-column: auto; }
+  .tally { display: flex; }
+  .hint { inset-block-start: 132px; }
+}
+/* Wide enough for the whole display on one row. */
+@media (min-width: 1040px) {
+  .hud { grid-template-columns: auto 190px 190px auto; }
+  .tally { grid-column: 4; }
+  .tally .plate { min-block-size: 48px; }
   .hint { inset-block-start: 84px; }
 }
 /* Side by side: the panel leads, the truck gets the rest of the frame. */

@@ -21,12 +21,13 @@ Interface tokens are in `:root` in `src/styles.css`, in two tiers. Components us
 | `--action`, `--action-hover` | `#ffc632`, `#ffd65f` | The primary button; the Hook button when a throw is possible and leaves some rope |
 | `--sign`, `--sign-text` | `#b93a14`, `#fff7e4` | Title sign |
 | `--danger` | `#c92a42` | Low rope, high engine water, warning hint. Always with a "!" or a sentence |
+| `--coin` | `#ffc632` | Fill of the coin and car icons beside the counts, always inside a navy outline |
 | `--gauge-rope`, `--gauge-water` | `#b93a14`, `#1f64ad` | Gauge fills |
 | `--focus` | `#fff7e4` | Inner focus ring, inside a 7px `--line` ring |
 
 Contrast, computed with the WCAG 2 formula from these values: text on surface 14.2, quiet text on surface 7.2, text on action 9.6, sign text on sign 5.3, danger on surface 5.1 (same reversed), rope fill on track 4.1, water fill on track 4.3.
 
-Scene colours are the `C` object in `src/game/palette.ts`. Water carries meaning: `shallow` and `mid` are safe, `deep` to `abyss` floods the engine, and a broken white line marks the change so it does not rely on colour. Orange is the truck and its garage; vehicles to rescue never use it (`C.cars`). The palette repeats a few token values for the canvas; change both together.
+Scene colours are the `C` object in `src/game/palette.ts`. Water carries meaning: `shallow` and `mid` are safe, `deep` to `abyss` floods the engine, and a broken white line marks the change so it does not rely on colour. Orange is the truck and its garage; vehicles to rescue never use it (`C.cars`). `gold` and `goldLight` are only for coins and their burst. The palette repeats a few token values for the canvas; change both together.
 
 ## Typography
 
@@ -36,7 +37,7 @@ One family, Grandstander, a variable font at `src/assets/grandstander-latin-wght
 | --- | --- | --- |
 | `--type-label` | 14px | Gauge names, key caps |
 | `--type-body` | 16px | Body, controls, hints |
-| `--type-value` | 20px (18px in short frames) | Lead sentence, score, panel buttons |
+| `--type-value` | 20px (18px in short frames) | Lead sentence, score, counts, panel buttons |
 | `--type-heading` | 28px | Panel titles |
 | `--type-title` | 44 to 88px, fluid (36px in short frames) | Title sign, final score. The sign uses `--type-heading` up to 400px high, and up to 420px in both directions |
 
@@ -46,8 +47,11 @@ Line height is 1.5 for body, 1.4 for the lead and 0.95 to 1.2 for short display 
 
 Spacing tokens `--s1` to `--s5`: 4, 8, 12, 16, 24px. `.stage` is fixed to the window and never scrolls. `.view` (3D) and `.flat` (markers) fill it, and interface elements are placed on top, at least 12px from the edges or the safe area, whichever is larger.
 
-- **Narrow:** title sign at the top, panel at the bottom, truck between them. During play the score is on the first row beside Pause and Sound, and both gauges are on the second. Up to 350px wide the hint moves down because a gauge label wraps.
-- **From 720px:** score and gauges share one row.
+- **Narrow:** title sign at the top, panel at the bottom, truck between them. During play the score is on the first row beside Pause and Sound, both gauges are on the second and both counts on the third, in the same two columns. Up to 380px wide the hint sits lower because a gauge label can wrap.
+- **Up to 559px wide and 520px high:** the counts leave the stack for the bottom leading corner, across from the Hook button, so the truck stays in view.
+- **560 to 719px:** score and counts share the first row, gauges the second.
+- **720 to 1039px:** score and gauges share the first row, counts the second.
+- **From 1040px:** everything is on one row.
 - **From 760px, or any landscape frame:** the menu moves to the leading side and the camera shifts the truck into the free part (`placeCamera` in `src/game/scene.ts`).
 - **Up to 480px high:** smaller title and tighter panels. In portrait the menu panel keeps the full width, up to 420px. Only in landscape does it take 56% of the row, between 320 and 420px.
 - **Up to 400px high:** the smallest title sign, 8px veil padding, and the result shows the score and the stats side by side, so its heading and button are both in view.
@@ -69,7 +73,9 @@ The interface has no shadows. Buttons get depth from a 7px bottom border. Dialog
 - **Round buttons** (`.round`): 48px, icon only, always with an `aria-label`.
 - **Hook button** (`.hook`): 96px, acts on press. `data-ready="true"` turns it yellow. A throw that would take the last rope ends the round, so the button stays cream, the throw line says "Last rope" and the hint warns. Shows the Space key cap when the last input was not touch.
 - **Plate and gauge** (`.plate`, `Gauge`): name, value, track. `data-low="true"` switches value and fill to danger and adds "!".
+- **Counts** (`.tally`, `Tally`): two plates with icon, name and number, for coins collected and cars rescued in this round. A new number hops from 1.4 to 1 over 240ms, and not with reduced motion. The end screen lists the same two numbers.
 - **Hint** (`.hint`): one line of advice, a polite live region that stays mounted. `data-tone="warn"` for danger.
+- **Coin** (`makeCoin` in `src/game/models.ts`): a gold disc on its edge with a navy water drop on both faces, 1.6m across. It swings from side to side so a face always shows, stands still with reduced motion, and blinks for its last 5 seconds. Collecting it gives two high pings, a gold burst (`glitter`) and a "+1 coin" label.
 - **Dialog** (`Dialog`): cream card on the veil, `aria-modal`, focus goes to its primary button, the rest of the interface is `inert`.
 - **Controls list** (`Controls`): switches between touch and keyboard wording.
 

@@ -121,6 +121,22 @@ export function makeCoil() {
   return k.build();
 }
 
+/** A gold coin on its edge, with a water drop stamped on both faces. */
+export function makeCoin() {
+  const k = new Kit();
+  k.add(cyl(0.82, 0.82, 0.24, 28), C.gold, { rx: Math.PI / 2 }, 0.07);
+  const drop = new THREE.Shape();
+  drop.moveTo(0, 0.44);
+  drop.bezierCurveTo(0.08, 0.2, 0.29, 0.08, 0.29, -0.12);
+  drop.absarc(0, -0.12, 0.29, 0, -Math.PI, true);
+  drop.bezierCurveTo(-0.29, 0.08, -0.08, 0.2, 0, 0.44);
+  for (const s of [-1, 1]) {
+    k.add(cyl(0.62, 0.62, 0.04, 28), C.goldLight, { z: s * 0.125, rx: Math.PI / 2 }, 0);
+    k.add(new THREE.ExtrudeGeometry(drop, { depth: 0.02, bevelEnabled: false }), C.ink, { z: s * 0.155 - 0.01 }, 0);
+  }
+  return k.build();
+}
+
 export function makeTownMesh(town: Town) {
   const k = new Kit();
   const ground = (x: number, z: number) => town.height(x, z);

@@ -127,6 +127,8 @@ export class Sound {
   throwRope() { this.hiss(0.24, 1500, 0.35); this.tone(260, 0.24, "sine", 0.2, { to: 720 }); }
   latch() { this.tone(1250, 0.07, "square", 0.12); this.tone(840, 0.16, "triangle", 0.25); }
   deny() { this.tone(200, 0.12, "square", 0.1, { to: 150 }); }
+  /** Two bright pings, the second higher and longer. */
+  coin() { this.tone(NOTE(88), 0.07, "square", 0.1); this.tone(NOTE(95), 0.26, "square", 0.1, { at: (this.ctx?.currentTime ?? 0) + 0.07 }); }
   coil() { this.run([72, 76, 79], 0.055, "triangle", 0.28); }
   bump(force: number) { this.tone(110, 0.14, "sine", Math.min(0.5, 0.1 + force * 0.03), { to: 50 }); this.hiss(0.08, 700, 0.14); }
   splash() { this.hiss(0.35, 900, 0.3); }

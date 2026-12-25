@@ -15,6 +15,14 @@ export const RULES = {
   stageSeconds: 30,
   pumpPerRescue: 0.07,
   topSpeed: 11.5,
+  /** Coins on the map: how many at the start and at most, seconds between new ones, seconds each one stays. */
+  startCoins: 5,
+  maxCoins: 8,
+  coinEvery: 3.6,
+  coinLife: 36,
+  /** A new coin is never closer to the truck than this, so every coin has to be driven to. */
+  coinAway: 12,
+  coinReach: 2.3,
 } as const;
 
 export type CarKind = 0 | 1 | 2 | 3;
@@ -37,6 +45,7 @@ export interface Car {
 }
 
 export interface Coil { id: number; x: number; z: number; life: number }
+export interface Coin { id: number; x: number; z: number; life: number }
 
 export type EndReason = "flood" | "rope";
 
@@ -47,6 +56,7 @@ export type GameEvent =
   | { type: "rescue"; cars: Car[]; points: number }
   | { type: "lost"; car: Car; hooked: boolean }
   | { type: "coil"; x: number; z: number }
+  | { type: "coin"; x: number; z: number }
   | { type: "bump"; force: number }
   | { type: "splash" }
   | { type: "stage"; stage: number }
@@ -75,18 +85,26 @@ export class Sim {
   cars: Car[] = [];
   chain: Car[] = [];
   coils: Coil[] = [];
+  coins: Coin[] = [];
+  /** Coins collected in this round. */
+  collected = 0;
   events: GameEvent[] = [];
   private nextCar = 0;
   private nextCoil = 12;
+  private nextCoin: number = RULES.coinEvery;
+  /** Coins draw from their own numbers, so they do not change which cars and coils a town gets. */
+  private coinRng: Rng;
   private ids = 1;
   private wasWet = false;
 
   constructor(seed: number) {
     this.town = makeTown(seed);
     this.rng = makeRng(seed ^ 0x5bd1e995);
+    this.coinRng = makeRng(seed ^ 0x2c1b3c6d);
     // The first car waits on a street close to the garage, so the first rescue is quick.
     this.spawnCar(true);
     this.nextCar = 5;
+    for (let i = 0; i < RULES.startCoins; i++) this.spawnCoin();
   }
 
   depth(x: number, z: number) {
@@ -126,6 +144,7 @@ export class Sim {
     this.tow(dt);
     this.updateCars(dt);
     this.updateCoils(dt);
+    this.updateCoins(dt);
     this.deliver();
     this.checkEngine(dt);
   }
@@ -296,19 +315,19 @@ export class Sim {
   }
 
   /** A street position whose depth is within the band, away from the truck and other cars. */
-  private findSpot(minD: number, maxD: number, far: number, near: number) {
+  private findSpot(minD: number, maxD: number, far: number, near: number, rng = this.rng) {
     const span = BLOCKS * PITCH;
     let best: { x: number; z: number } | null = null;
     let bestMiss = Infinity;
     for (let i = 0; i < 70; i++) {
-      const a = Math.floor(this.rng() * (BLOCKS + 1)) * PITCH - span / 2;
-      const b = (this.rng() - 0.5) * span;
-      const off = (this.rng() - 0.5) * 2;
-      const [x, z] = this.rng() < 0.5 ? [a + off, b] : [b, a + off];
+      const a = Math.floor(rng() * (BLOCKS + 1)) * PITCH - span / 2;
+      const b = (rng() - 0.5) * span;
+      const off = (rng() - 0.5) * 2;
+      const [x, z] = rng() < 0.5 ? [a + off, b] : [b, a + off];
       const r = Math.hypot(x, z);
       if (r < 9.5) continue;
       if (this.town.rects.some((q) => Math.abs(x - q.x) < q.w / 2 + 1.5 && Math.abs(z - q.z) < q.d / 2 + 1.5)) continue;
-      if (this.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 6) || this.coils.some((c) => Math.hypot(c.x - x, c.z - z) < 4)) continue;
+      if (this.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 6) || this.coils.some((c) => Math.hypot(c.x - x, c.z - z) < 4) || this.coins.some((c) => Math.hypot(c.x - x, c.z - z) < 4)) continue;
       const d = this.depth(x, z);
       let miss = d < minD ? minD - d : d > maxD ? d - maxD : 0;
       const td = Math.hypot(this.truck.x - x, this.truck.z - z);
@@ -352,6 +371,31 @@ export class Sim {
       if (Math.hypot(c.x - t.x, c.z - t.z) < 2) {
         this.rope = Math.min(RULES.maxRope, this.rope + RULES.ropePerCoil);
         this.events.push({ type: "coil", x: c.x, z: c.z });
+        return false;
+      }
+      return c.life > 0;
+    });
+  }
+
+  private spawnCoin() {
+    const spot = this.findSpot(-6, 0.5, 60, RULES.coinAway, this.coinRng);
+    // Late in a round little dry road is left. A spot next to the truck is skipped, not used.
+    if (!spot || Math.hypot(spot.x - this.truck.x, spot.z - this.truck.z) < RULES.coinAway) return;
+    this.coins.push({ id: this.ids++, ...spot, life: RULES.coinLife });
+  }
+
+  private updateCoins(dt: number) {
+    this.nextCoin -= dt;
+    if (this.nextCoin <= 0) {
+      if (this.coins.length < RULES.maxCoins) this.spawnCoin();
+      this.nextCoin = RULES.coinEvery;
+    }
+    const t = this.truck;
+    this.coins = this.coins.filter((c) => {
+      c.life -= dt;
+      if (Math.hypot(c.x - t.x, c.z - t.z) < RULES.coinReach) {
+        this.collected++;
+        this.events.push({ type: "coin", x: c.x, z: c.z });
         return false;
       }
       return c.life > 0;

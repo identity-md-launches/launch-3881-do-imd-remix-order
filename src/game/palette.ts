@@ -3,6 +3,8 @@ export const C = {
   ink: "#1d2445",
   paper: "#fff7e4",
   action: "#ffc632",
+  gold: "#f7b21b",
+  goldLight: "#ffe07a",
   danger: "#c92a42",
   truck: "#f4582a",
   truckDark: "#c93f1a",

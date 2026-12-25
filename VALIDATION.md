@@ -1,88 +1,88 @@
 # Validation
 
-The builder's own record, dated 2026-12-24, updated the same day for the revision after an independent review. It is not an independent certification.
+The builder's own record for the remix, dated 2026-12-25. It is not an independent certification. The record for the original game, Tiny Tow Truck, is in this repository's earlier commits.
 
 ## Scope
 
-One page: menu, round, pause, result and the no-WebGL message, tested from the committed `dist/`. Not applicable: links, forms, uploads, dialogs beyond pause and result, dark theme, localisation.
+Changed: coins, a count of coins and rescued cars during play and on the end screen, the four `PlayToEarn` calls, the name, the pictures. Checked on the committed `dist/`: menu, round, pause, result and the no-WebGL message.
 
-Assumptions: metres and English copy; the pump that lowers the water a little per rescue, multi-car tows and coils are additions to the brief's rules. The round ends only by flood or by rope, and by rope the moment the counter reaches 0, even with a car on the hook.
+Not changed: driving, rope, water, cars, score, controls, sound and the two ways a round ends. Coins draw from their own random numbers. Cars and coils only avoid landing on a coin.
+
+Choices made without asking:
+
+- A task is one car delivered, so a tow of three is three tasks.
+- "50 coins" for a delivery is read as the order's 50 per task, which the arcade counts. A delivery does not add 50 to the coin count in the game.
+- Coins do not change the score.
+- Start over from the pause panel leaves a round, so it calls `end()` and then `start()`.
+- `package.json` keeps the original package name, because this order does not allow changes to it. Players never see it.
 
 ## Commands and results
 
-Run on the final source after `npm ci`, Node 25.5, Chromium 147 headless through Playwright 1.59.1.
-
-This machine allowed neither a local port nor Chromium's helper processes. The browser check and the probe therefore ran through a small temporary adapter that passed page requests to their own file handlers in memory, with Chromium in single-process mode. The test and probe files themselves were not changed for this.
+Run on the final source after `npm ci`: Node 24.21, Chromium 161 headless with software rendering, Playwright 1.66.1.
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | passes |
-| `npm run build` | passes; one 930 kB script (283 kB gzipped) with the font and CSS inside |
-| `npm test` | 12 of 12 |
-| `node tests/browser.mjs` | 79 of 79, one process per case |
+| `npm run build` | passes, with a notice that the one script is over 900 kB (935 kB, 285 kB gzipped, font and CSS inside) |
+| `npm test` | 14 of 14 |
+| `node tests/browser.mjs` | 121 of 121 |
 | `taste.mjs` probe on `dist/` | 16 of 16 at 320, 390 and 1440 wide |
 
-The browser check uses real input: a round started and a car hooked and delivered with keys only; mouse hold and click on a car; thumb drag with a second thumb on Hook; pause, blur, mute, restart, saved best score; both endings (set up by changing water or rope through the debug handle); fit at 320x568, 360x480, 360x360, 568x320, 390x844, 844x390, 768x1024 and 2560x1300; the last throw; two tabs with one best score; a tap on a car out of range; five timers at one edge; still water with reduced motion; a sandboxed frame with reduced motion; no outside requests, console errors or page scroll.
+The browser check uses real keys, mouse and touch. The `earn` case is new. It puts a recording object on the page and plays a whole round with real keys to its own end. Four runs, the last on the final build:
 
-Before the revision, four further rounds were played by an automated driver on the built page with a sped-up clock and most GPU draws skipped. Three reached a natural end, all by flood, at 15, 53 and 71 seconds of game time. The fourth was still running at 96 seconds when the test stopped. None logged errors.
-
-Balance was measured again on the final simulation, 40 towns per driver, because the last throw now ends the round:
-
-| Automated driver | Median round | Median score | Ended by rope | Ended by flood |
+| Ended by | Game time | Coins | Cars | Calls |
 | --- | --- | --- | --- | --- |
-| Throws from the edge of range, spends the last rope | 43 s | 1,085 | 37 | 3 |
-| Throws from 5 m, spends the last rope | 160 s | 4,450 | 33 | 7 |
-| Throws from 3 m, spends the last rope | 258 s | 9,405 | 7 | 33 |
-| Throws from the edge of range, never spends the last rope | 137 s | 2,175 | 0 | 40 |
-| Throws from 5 m, never spends the last rope | 247 s | 6,735 | 0 | 40 |
+| Flood | 179 s | 12 | 10 | 1 start, 12 coin, 10 task, 1 end |
+| Flood | 158 s | 12 | 16 | 1 start, 12 coin, 16 task, 1 end |
+| Rope | 160 s | 16 | 18 | 1 start, 16 coin, 18 task, 1 end |
+| Flood | 50 s | 5 | 2 | 1 start, 5 coin, 2 task, 1 end (final build) |
 
-Wasteful throwing now gives a short round. That follows from the brief's rule, and the game warns before the last throw. Before the revision, in 300 towns, the first car could always be hooked without entering dark water, as could 1,161 of 1,200 later cars.
+It also checks that nothing is reported before Start, while waiting or when pausing; that a restart and Start over report in the right order; and that three cars in one tow make three `task()` calls. That last state is set up through the debug handle. Every other case runs without the object and passes, so the game plays without it.
 
-## Revision after the independent review
+The rules tests check that no coin appears within 12 m of the truck or inside a wall, that a parked truck never collects one, and that each counts once.
 
-Each finding was run against the earlier build first, then against the new one.
+### What a round is worth
 
-| Finding | Earlier build | Now |
-| --- | --- | --- |
-| Play went on at 0 m of rope (`src/game/sim.ts` `step`) | Phase play at 0 m; towing in gave 230 points and 1 m | The throw ends the round before towing, coils or delivery. A hint, the throw line and the Hook button warn first |
-| Start panel narrower than its content (`src/styles.css`, short frames) | At 360x480 the panel ended at 274px, Start at 293px; at 360x360 450px of content | Panel 12 to 348px; nothing outside it and nothing to scroll at either size |
-| A second tab overwrote a higher best score (`src/game/game.ts` `react`) | 400 became 250, both "New best score" | Stays 400; the second tab says "Score" |
-| Edge timers covered each other (`src/game/overlay.ts` `markers`) | 13 of 25 sampled towns, some with identical positions. The exact moment in the report's town 32 was not hit: its two timers were 49px apart when sampled | 0 of 25; closest 44px, for a 40px disc |
-| A tap on a far car hooked a nearer one (`src/game/sim.ts` `throwHook`) | Rope 26 to 21 m, wrong car hooked | Rope stays 26 m, "Too far to hook". A tap between two cars picks the nearer to the finger |
-| Result heading clipped in short landscape (`src/styles.css`) | At 568x320 the heading started at -7px | Heading at 41px, Play again ends at 279px, no scroll |
-| Water moved with reduced motion (`src/game/scene.ts` `render`) | Shader clock ran | Clock held. Buoys, floating cars, waving and the beacon also hold: two frames 0.7 s apart had no visible difference |
+Simulated drivers, 40 towns each, at 10 for a coin and 50 for a car:
+
+| Driver | Median coins | Median cars | Median total | Highest total |
+| --- | --- | --- | --- | --- |
+| Rescues, no detours for coins | 16 | 16 | 970 | 1,860 |
+| Rescues, detours up to 10 m for a coin | 24 | 13 | 850 | 1,540 |
+| Careful with rope, detours up to 14 m | 41 | 16 | 1,200 | 1,830 |
+| Throws from far away, detours up to 14 m | 14 | 4 | 360 | 750 |
+| Coins only, never rescues | 53 | 0 | 530 | 600 |
+
+Medians are taken per column. The game does not cap anything; the limit of 1,000 a round is the arcade's.
 
 ## Better Interface review
 
+Reviewed on the built export: the changed surfaces, and every size in the browser check.
+
 | Domain | Status | Evidence |
 | --- | --- | --- |
-| Accessibility | Checked | Keyboard walk, visible focus viewed on Start and Resume, names on icon buttons, `inert` behind panels, live hint, targets 48px or more |
-| Layout | Checked | Screenshots viewed at 320, 360, 390, 740, 768, 900, 1000, 1280, 1440 and 2560 wide |
-| Writing | Checked | Verb-first buttons, warnings say what to do, one name per thing |
-| Typography | Checked | One family, two weights, tabular figures, probe sizes and tracking |
-| Colors | Checked | Ratios computed from tokens, listed in `DESIGN.md`; probe contrast passes. Text over the canvas was judged by eye |
-| UI | Checked | Hover, press, focus, disabled and low states in source; focus, ready and low viewed |
+| Accessibility | Checked | Keyboard walk; focus viewed on Play again; counts are a `dl` with visible names; icons are `aria-hidden`; the counter hop runs only without reduced motion |
+| Layout | Checked | Screenshots viewed at 320, 360, 390, 520, 568, 720, 768, 844, 900, 1040 and 2560 wide, most with the longest numbers and both warnings |
+| Writing | Checked | One word for one thing: "Rescued" and "Cars rescued", "Coins" and "Coins collected" |
+| Typography | Checked | No new size or weight; tabular figures; probe passes |
+| Colors | Checked | Count text uses the existing text on surface pair. Coin and car icons are yellow inside a navy outline and always have a name beside them. Text over the canvas judged by eye |
+| UI | Checked | Coin, burst, counter hop and end screen viewed |
 
 ### Findings, all fixed
 
 | Severity | Where | Finding | Fix |
 | --- | --- | --- | --- |
-| High | `vite.config.ts:6` | In a sandboxed frame the module script needs CORS headers, so the game did not load | Classic deferred script, inlined font |
-| High | `src/game/town.ts` `height` | The town looked dry when a round started | Steeper hill, higher first water level |
-| High | `src/game/game.ts` `lift` | On slow frames a click on a car counted as a hold and threw nothing | Tap length uses event times |
-| Medium | `src/game/scene.ts` `ghost` | Roofs could hide the truck | Silhouette through buildings |
-| Medium | `src/game/overlay.ts` `markers` | Edge timers slid under the gauges, hint or Hook button | Markers leave measured interface boxes |
-| Medium | `src/game/sim.ts` `tow` | A towed car overlapped the truck in a U-turn | Minimum distance |
-| Medium | `src/ui/App.tsx` `covered` | Sound button stayed focusable behind the result | `inert` there too |
-| Low | `src/styles.css` | Four font weights; the hint touched the gauges at 320px; the title sign was too wide | Two weights; offset; narrower sign |
+| Medium | `src/styles.css:169` | From 480 to 719px the rope gauge shrank to its text, and long counts could reach Pause | Own rows from 560px, the narrow stack below that |
+| Medium | `src/styles.css:167` | At 360px "Engine water" wraps when its warning shows, and the hint touched the gauge. The original has this too | Hint sits lower up to 380px wide |
+| Medium | `src/styles.css:176` | A third row of plates would cover the truck in short, narrow frames | Counts move to the free bottom corner |
+| Low | `src/game/models.ts:128` | The drop on the coin looked like a dial needle | One flat drop shape |
 
 ## Not verified
 
-- One pixel of the menu can scroll at 320px high with mouse wording and a saved best score. Nothing readable is cut.
-
-- **Frame rate on real hardware.** Only software rendering was available. Figures from before the revision (57 ms a frame at 390x844, 139 ms at 1280x720). Script time was under 1 ms a frame in both, with about 200,000 triangles including shadows. The game lowers its resolution, then shadows, when frames run slow, and that path was not watched on a real device.
+- The arcade itself. The calls were checked against a recording object, not the real one.
+- Frame rate on real hardware. Only software rendering was available.
 - Physical phones and tablets, Safari and Firefox.
-- How the sound is heard. The audio context was confirmed to start only after the first press; the mix was not listened to.
+- How the coin sound is heard. It was not listened to.
 - A screen reader session and native 200% zoom. Driving is visual and has no screen reader equivalent.
 - Link previews: `og:image` is relative until the final address is known.
 

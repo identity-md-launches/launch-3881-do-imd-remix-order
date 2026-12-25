@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { C } from "./palette.ts";
 import { disposeGroup, inkMaterial, toonWith } from "./kit.ts";
-import { BOOM, makeBalloon, makeCar, makeCoil, makePerson, makeTownMesh, makeTruck, makeWheel } from "./models.ts";
+import { BOOM, makeBalloon, makeCar, makeCoil, makeCoin, makePerson, makeTownMesh, makeTruck, makeWheel } from "./models.ts";
 import { SPAN, paintGround } from "./ground.ts";
 import { DEPOT, GARAGE, LIMIT, type Town } from "./town.ts";
 import { RULES, type Car, type Sim } from "./sim.ts";
@@ -77,6 +77,8 @@ export class Scene {
   private cars = new Map<number, CarView>();
   private coils = new Map<number, THREE.Group>();
   private coilModel = makeCoil();
+  private coins = new Map<number, THREE.Group>();
+  private coinModel = makeCoin();
   private carModels = new Map<string, THREE.Group>();
   private people = [0, 1, 2, 3].map(makePerson);
   private balloonModel = makeBalloon();
@@ -197,6 +199,8 @@ export class Scene {
     for (const g of this.coils.values()) this.scene.remove(g);
     this.cars.clear();
     this.coils.clear();
+    for (const g of this.coins.values()) this.scene.remove(g);
+    this.coins.clear();
     this.bits = [];
     this.rings = [];
 
@@ -251,6 +255,14 @@ export class Scene {
     }
   }
 
+  /** A small burst of gold where a coin was. */
+  glitter(x: number, y: number, z: number) {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, s = 2.6 + Math.random() * 1.4;
+      this.bit(x, y, z, Math.cos(a) * s, 3 + Math.random() * 3, Math.sin(a) * s, 0.6, 0.14, i % 3 ? C.gold : C.foam);
+    }
+  }
+
   bubbles(x: number, z: number, level: number) {
     for (let i = 0; i < 3; i++) this.bit(x + (Math.random() - 0.5) * 2, level, z + (Math.random() - 0.5) * 2, 0, 1 + Math.random(), 0, 0.8, 0.12 + Math.random() * 0.12, C.foam, true);
   }
@@ -284,6 +296,7 @@ export class Scene {
     this.placeTruck(sim, dt);
     this.placeCars(sim, dt, reduced);
     this.placeCoils(sim);
+    this.placeCoins(sim, reduced);
     this.placeRope(sim);
     this.placeEffects(sim, dt);
     this.placeCamera(sim, dt, view, reduced);
@@ -436,6 +449,21 @@ export class Scene {
       g.visible = c.life > 5 || Math.sin(this.time * 14) > -0.3;
     }
     for (const [id, g] of this.coils) if (!live.has(id)) { this.scene.remove(g); this.coils.delete(id); }
+  }
+
+  private placeCoins(sim: Sim, reduced: boolean) {
+    const live = new Set<number>();
+    for (const c of sim.coins) {
+      live.add(c.id);
+      let g = this.coins.get(c.id);
+      if (!g) { g = this.coinModel.clone(); this.scene.add(g); this.coins.set(c.id, g); }
+      const y = Math.max(sim.town.height(c.x, c.z), sim.level - 0.1);
+      g.position.set(c.x, y + 1.15 + Math.sin(this.idle * 3 + c.id) * 0.12, c.z);
+      // Leans back toward the camera and swings from side to side, so a face always shows.
+      g.rotation.set(-0.55, reduced ? 0.35 : Math.sin(this.idle * 2.4 + c.id) * 0.95, 0);
+      g.visible = c.life > 5 || Math.sin(this.time * 14) > -0.3;
+    }
+    for (const [id, g] of this.coins) if (!live.has(id)) { this.scene.remove(g); this.coins.delete(id); }
   }
 
   private placeRope(sim: Sim) {

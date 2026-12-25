@@ -157,6 +157,41 @@ test("the garage lot is the highest ground, so every town has a safe start", () 
   }
 });
 
+test("a coin has to be driven to, and counts once", () => {
+  for (let s = 1; s <= 60; s++) {
+    const sim = new Sim(s * 104729);
+    assert.equal(sim.coins.length, RULES.startCoins, `town ${s}`);
+    const seen = new Set<number>();
+    while (!sim.over && sim.time < 120) {
+      sim.step(1 / 30, idle);
+      for (const c of sim.coins) {
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        assert.ok(Math.hypot(c.x - sim.truck.x, c.z - sim.truck.z) >= RULES.coinAway - 0.01, `town ${s}`);
+        assert.ok(!sim.town.rects.some((r) => Math.abs(c.x - r.x) < r.w / 2 + 1 && Math.abs(c.z - r.z) < r.d / 2 + 1), `town ${s}: coin inside a wall`);
+      }
+      assert.ok(sim.coins.length <= RULES.maxCoins);
+    }
+    // Waiting at the garage earns nothing.
+    assert.equal(sim.collected, 0);
+  }
+  const sim = new Sim(4), coin = sim.coins[0];
+  sim.truck.x = coin.x; sim.truck.z = coin.z;
+  const events = run(sim, idle, 0.5);
+  assert.equal(events.filter((e) => e.type === "coin").length, 1);
+  assert.equal(sim.collected, 1);
+  assert.ok(!sim.coins.includes(coin));
+});
+
+test("a good round is about 1000: 10 for a coin and 50 for a car, over 40 towns", () => {
+  const pay = Array.from({ length: 40 }, (_, i) => {
+    const sim = new Sim((i + 1) * 7919);
+    while (!sim.over && sim.time < 900) { sim.step(1 / 30, botInput(sim, 5)); sim.events.length = 0; }
+    return sim.collected * 10 + sim.rescued * 50;
+  }).sort((a, b) => a - b);
+  assert.ok(pay[20] > 700 && pay[20] < 1300, `median ${pay[20]}`);
+});
+
 test("rounds always end, and a simple driver scores in every one of 12 towns", () => {
   const ends = new Set<string>();
   for (let s = 1; s <= 12; s++) {

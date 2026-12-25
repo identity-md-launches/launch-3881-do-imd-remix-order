@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Game, type Snapshot } from "../game/game.ts";
-import { HookIcon, PauseIcon, SoundOff, SoundOn } from "./icons.tsx";
+import { CarIcon, CoinIcon, HookIcon, PauseIcon, SoundOff, SoundOn } from "./icons.tsx";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -23,7 +23,7 @@ export function App() {
     setGame(g);
     setS(g.snapshot);
     // Read-only peek at the round for the automated play check. See README.
-    if (location.hash === "#debug") Object.assign(window, { tinyTowDebug: g });
+    if (location.hash === "#debug") Object.assign(window, { gameDebug: g });
     return () => g.destroy();
   }, []);
 
@@ -48,7 +48,7 @@ export function App() {
   const covered = phase === "pause" || phase === "over";
 
   return (
-    <main ref={stage} className="stage" data-phase={phase} tabIndex={-1} aria-label="Tiny Tow Truck">
+    <main ref={stage} className="stage" data-phase={phase} tabIndex={-1} aria-label="Soggy Haul">
       <canvas ref={view} className="view" aria-hidden="true" />
       <canvas ref={flat} className="flat" aria-hidden="true" />
 
@@ -60,6 +60,10 @@ export function App() {
           </div>
           <Gauge name="Rope" value={`${s.rope} m`} fill={s.rope / 40} kind="rope" low={s.rope <= 6} />
           <Gauge name="Engine water" value={`${Math.round(s.flood * 100)}%`} fill={s.flood} kind="engine" low={s.flood >= 0.6} />
+          <dl className="tally" data-cover>
+            <Tally name="Coins" count={s.coins} icon={<CoinIcon />} />
+            <Tally name="Rescued" count={s.rescued} icon={<CarIcon />} />
+          </dl>
         </div>
       )}
 
@@ -96,9 +100,9 @@ export function App() {
 
       {phase === "menu" && (
         <section className="menu">
-          <h1>Tiny Tow Truck</h1>
+          <h1>Soggy Haul</h1>
           <div className="card">
-            <p className="lead">Hook stuck cars and tow them to the garage before the truck floods or your rope runs out.</p>
+            <p className="lead">Hook stuck cars and tow them to the garage before the truck floods or your rope runs out. Grab gold coins on the way.</p>
             {failed ? (
               <p className="error" role="alert">This game needs WebGL. Turn on graphics acceleration in the browser settings, then reload the page.</p>
             ) : (
@@ -127,6 +131,7 @@ export function App() {
             <dl>
               <div><dt>Best score</dt><dd className="number">{fmt(s.best)}</dd></div>
               <div><dt>Cars rescued</dt><dd className="number">{s.rescued}</dd></div>
+              <div><dt>Coins collected</dt><dd className="number">{s.coins}</dd></div>
               <div><dt>Most cars in one tow</dt><dd className="number">{s.bestChain}</dd></div>
             </dl>
           </div>
@@ -148,6 +153,16 @@ function Gauge({ name, value, fill, kind, low }: { name: string; value: string; 
       <span className="label">{name}</span>
       <span className="number">{value}{low && <span className="alert" aria-label="Warning">!</span>}</span>
       <span className="track" aria-hidden="true"><span className="fill" style={{ transform: `scaleX(${Math.min(1, Math.max(0, fill))})` }} /></span>
+    </div>
+  );
+}
+
+/** A count for this round. The new number hops once when it changes. */
+function Tally({ name, count, icon }: { name: string; count: number; icon: React.ReactNode }) {
+  return (
+    <div className="plate">
+      <dt>{icon}<span className="label">{name}</span></dt>
+      <dd key={count} className="number" data-hop={count > 0}>{count}</dd>
     </div>
   );
 }

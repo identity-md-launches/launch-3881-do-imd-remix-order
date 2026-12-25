@@ -16,6 +16,7 @@ export interface Snapshot {
   rope: number;
   flood: number;
   stage: number;
+  coins: number;
   rescued: number;
   bestChain: number;
   reason: EndReason | null;
@@ -30,6 +31,13 @@ const KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
 };
+
+declare global {
+  interface Window {
+    /** Put on the page by an arcade that shows the game. Missing everywhere else, and the game plays the same without it. */
+    PlayToEarn?: { start(): void; coin(): void; task(): void; end(): void };
+  }
+}
 
 export class Game {
   snapshot: Snapshot;
@@ -80,6 +88,8 @@ export class Game {
   // ---- Commands from the interface ----
 
   start = () => {
+    // Start over leaves the round that was paused, so that one ends first.
+    if (this.phase === "pause") window.PlayToEarn?.end();
     this.sound.start();
     this.sound.begin();
     // The town behind the menu is the first round's town. Later rounds get a new one.
@@ -93,6 +103,7 @@ export class Game {
     this.overlay.pops = [];
     this.release();
     this.setPhase("play");
+    window.PlayToEarn?.start();
   };
 
   pause = () => {
@@ -147,7 +158,7 @@ export class Game {
     const t = s.target();
     return {
       phase: this.phase, score: s.score, best: this.best, newBest: this.newBest,
-      rope: s.rope, flood: Math.round(s.flood * 50) / 50, stage: s.stage, rescued: s.rescued, bestChain: s.bestChain,
+      rope: s.rope, flood: Math.round(s.flood * 50) / 50, stage: s.stage, coins: s.collected, rescued: s.rescued, bestChain: s.bestChain,
       reason: s.over, cost: t && s.chain.length < RULES.maxChain ? s.cost(t) : null,
       hint: this.phase === "play" ? this.hint() : null, muted: this.sound.muted, touch: this.touch,
     };
@@ -247,10 +258,13 @@ export class Game {
         break;
       case "rescue": {
         const n = e.cars.length;
+        // Every car delivered is one task.
+        for (let i = 0; i < n; i++) window.PlayToEarn?.task();
         sound.rescue(n);
         scene.confetti(0, scene.depotTop(s).y, -1.6, 26 + n * 14);
         overlay.pops.push({ text: n > 1 ? `+${e.points} for ${n} cars` : `+${e.points}`, x: 0, y: scene.depotTop(s).y, z: 1, age: 0, tone: "good" });
         if (s.rescued === n) this.say("Rescued. Tow up to three cars at once for more points.", "plain", 4);
+        else this.say(n > 1 ? `${n} cars rescued.` : "Car rescued.", "plain", 1.6);
         break;
       }
       case "lost":
@@ -262,10 +276,17 @@ export class Game {
         sound.coil();
         overlay.pops.push({ text: `+${RULES.ropePerCoil} m rope`, x: e.x, y: scene.carHeight(s, e) + 2, z: e.z, age: 0, tone: "good" });
         break;
+      case "coin":
+        window.PlayToEarn?.coin();
+        sound.coin();
+        scene.glitter(e.x, scene.carHeight(s, e) + 1.2, e.z);
+        overlay.pops.push({ text: "+1 coin", x: e.x, y: scene.carHeight(s, e) + 2.4, z: e.z, age: 0, tone: "good" });
+        break;
       case "bump": sound.bump(e.force); scene.bump(e.force); break;
       case "splash": sound.splash(); scene.splash(s.truck.x, s.truck.z, s.level, 9); break;
       case "stage": sound.stage(); this.say(`Storm level ${e.stage}. The water rises faster.`, "plain", 2.6); break;
       case "end":
+        window.PlayToEarn?.end();
         // Another tab may have saved a higher score since this one loaded.
         this.best = Math.max(this.best, Number(load("best")) || 0);
         this.newBest = s.score > this.best;
